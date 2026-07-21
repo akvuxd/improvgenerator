@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Improv Prompt Slot Machine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Space+Mono:wght@400;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Requested palette */
+    --bg: #1a0089;
+    --primary: #fe5e32;
+    --secondary: #fff3d6;
+    --highlight: #b8ce52;
+
+    /* Derived shades for depth/contrast, kept close in hue to --bg */
+    --bg-panel: #2b12b0;
+    --bg-deep: #0e0056;
+    --primary-dark: #d84a24;
+    --highlight-dark: #98ab40;
+
+    /* Requested fonts, with close free fallbacks in case the licensed
+       fonts (Interstate, Simplon Mono, Prestige Elite Std) aren't
+       installed locally */
+    --font-main: 'Interstate', 'Oswald', 'Arial Narrow', Arial, sans-serif;
+    --font-mono: 'Simplon Mono', 'Space Mono', 'SF Mono', Menlo, monospace;
+    --font-accent: 'Prestige Elite Std', 'Courier Prime', 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 20%, var(--bg-panel), var(--bg));
+    font-family: var(--font-mono);
+    color: var(--secondary);
+    padding: 20px;
+  }
+  .cabinet {
+    background: linear-gradient(160deg, var(--bg-panel), var(--bg) 60%, var(--bg-deep));
+    border-radius: 28px;
+    padding: 32px 28px 40px;
+    box-shadow:
+      0 0 0 8px var(--bg-deep),
+      0 0 0 12px var(--primary),
+      0 20px 60px rgba(0,0,0,0.6);
+    max-width: 620px;
+    width: 100%;
+  }
+  h1 {
+    text-align: center;
+    margin: 0 0 4px;
+    font-family: var(--font-main);
+    font-weight: 700;
+    font-size: 1.8em;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--primary);
+    text-shadow: 0 0 12px rgba(254,94,50,0.5);
+  }
+  .subtitle {
+    text-align: center;
+    margin: 0 0 24px;
+    font-family: var(--font-accent);
+    font-size: 0.85em;
+    color: var(--secondary);
+    opacity: 0.85;
+    letter-spacing: 1px;
+  }
+  .category-tabs {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  .tab-btn {
+    border: 1px solid rgba(254,94,50,0.5);
+    cursor: pointer;
+    padding: 7px 16px;
+    border-radius: 20px;
+    font-family: var(--font-main);
+    font-size: 0.75em;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    background: transparent;
+    color: var(--secondary);
+    opacity: 0.8;
+    transition: all 0.15s ease;
+  }
+  .tab-btn:hover {
+    border-color: var(--primary);
+    opacity: 1;
+  }
+  .tab-btn.active {
+    background: linear-gradient(180deg, var(--highlight), var(--highlight-dark));
+    color: var(--bg);
+    border-color: var(--highlight);
+    opacity: 1;
+    box-shadow: 0 0 10px rgba(184,206,82,0.6);
+  }
+  .reels {
+    display: flex;
+    gap: 14px;
+    background: var(--bg-deep);
+    border-radius: 16px;
+    padding: 20px 16px;
+    box-shadow:
+      inset 0 4px 16px rgba(0,0,0,0.7),
+      inset 0 0 0 2px #000,
+      0 12px 28px rgba(0,0,0,0.55);
+  }
+  .reel-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .reel-col.hidden {
+    display: none;
+  }
+  .reel-col.highlighted .reel-window {
+    box-shadow:
+      inset 0 8px 14px -6px rgba(0,0,0,0.5),
+      inset 0 -8px 14px -6px rgba(0,0,0,0.5),
+      0 0 0 3px #000, 0 0 0 5px var(--primary),
+      0 0 18px 3px rgba(254,94,50,0.65);
+  }
+  .reel-label {
+    font-family: var(--font-mono);
+    font-size: 0.7em;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--highlight);
+    opacity: 0.9;
+  }
+  .reel-window {
+    position: relative;
+    width: 100%;
+    height: 110px;
+    background: linear-gradient(180deg, var(--secondary), #fff);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow:
+      inset 0 8px 14px -6px rgba(0,0,0,0.5),
+      inset 0 -8px 14px -6px rgba(0,0,0,0.5),
+      0 0 0 3px #000, 0 0 0 5px var(--primary);
+  }
+  .reel-strip {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .reel-strip .cell {
+    height: 110px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6px;
+    font-family: var(--font-main);
+    font-size: 1.05em;
+    font-weight: 700;
+    color: var(--bg);
+  }
+  .reel-strip.spinning {
+    animation: spin-blur 0.12s linear infinite;
+  }
+  @keyframes spin-blur {
+    0% { filter: blur(0px); }
+    50% { filter: blur(2px); }
+    100% { filter: blur(0px); }
+  }
+  .lock-btn {
+    border: none;
+    cursor: pointer;
+    width: 100%;
+    padding: 8px 6px;
+    border-radius: 8px;
+    font-family: var(--font-main);
+    font-size: 0.8em;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: all 0.15s ease;
+    background: linear-gradient(180deg, var(--bg-panel), var(--bg-deep));
+    color: var(--secondary);
+    box-shadow: 0 2px 0 #000, inset 0 1px 0 rgba(255,255,255,0.1);
+  }
+  .lock-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #000; }
+  .lock-btn.locked {
+    background: linear-gradient(180deg, var(--highlight), var(--highlight-dark));
+    color: var(--bg);
+    box-shadow: 0 2px 0 #6b7a2c, inset 0 1px 0 rgba(255,255,255,0.4);
+  }
+  .controls {
+    display: flex;
+    justify-content: center;
+    margin-top: 28px;
+  }
+  .spin-btn {
+    border: none;
+    cursor: pointer;
+    padding: 16px 48px;
+    border-radius: 40px;
+    font-family: var(--font-main);
+    font-size: 1.1em;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--bg);
+    background: linear-gradient(180deg, var(--primary), var(--primary-dark));
+    box-shadow: 0 5px 0 #a3391a, 0 8px 18px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.25);
+    transition: all 0.08s ease;
+  }
+  .spin-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #a3391a, inset 0 1px 0 rgba(255,255,255,0.15);
+  }
+  .spin-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .prompt-line {
+    text-align: center;
+    margin-top: 18px;
+    font-family: var(--font-mono);
+    font-size: 0.95em;
+    color: var(--secondary);
+    min-height: 1.2em;
+  }
+  .prompt-line b { color: var(--highlight); }
+</style>
+</head>
+<body>
+
+<div class="cabinet">
+  <h1>Scene Slots</h1>
+  <p class="subtitle">Improv Prompt Machine</p>
+
+  <div class="category-tabs" id="categoryTabs">
+    <button class="tab-btn active" data-key="all">All</button>
+    <button class="tab-btn" data-key="emotion">Emotion</button>
+    <button class="tab-btn" data-key="occupation">Occupation</button>
+    <button class="tab-btn" data-key="relationship">Relationship</button>
+    <button class="tab-btn" data-key="location">Location</button>
+  </div>
+
+  <div class="reels" id="reels">
+    <div class="reel-col" data-key="emotion">
+      <div class="reel-label">Emotion</div>
+      <div class="reel-window">
+        <div class="reel-strip" id="strip-emotion"><div class="cell"></div></div>
+      </div>
+      <button class="lock-btn" data-key="emotion">🔓 Lock</button>
+    </div>
+    <div class="reel-col" data-key="occupation">
+      <div class="reel-label">Occupation</div>
+      <div class="reel-window">
+        <div class="reel-strip" id="strip-occupation"><div class="cell"></div></div>
+      </div>
+      <button class="lock-btn" data-key="occupation">🔓 Lock</button>
+    </div>
+    <div class="reel-col" data-key="relationship">
+      <div class="reel-label">Relationship</div>
+      <div class="reel-window">
+        <div class="reel-strip" id="strip-relationship"><div class="cell"></div></div>
+      </div>
+      <button class="lock-btn" data-key="relationship">🔓 Lock</button>
+    </div>
+    <div class="reel-col" data-key="location">
+      <div class="reel-label">Location</div>
+      <div class="reel-window">
+        <div class="reel-strip" id="strip-location"><div class="cell"></div></div>
+      </div>
+      <button class="lock-btn" data-key="location">🔓 Lock</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="spin-btn" id="spinBtn">Spin</button>
+  </div>
+
+  <p class="prompt-line" id="promptLine"></p>
+</div>
+
+<script>
+const DATA = {
+  emotion: [
+    "Ecstatic","Furious","Nervous","Suspicious","Heartbroken","Overconfident",
+    "Terrified","Smug","Desperate","Jealous","Giddy","Exhausted","Paranoid",
+    "Nostalgic","Embarrassed","Vengeful","Awestruck","Anxious","Delighted","Grumpy"
+  ],
+  occupation: [
+    "Dentist","Astronaut","Chef","Detective","Lifeguard","Barista","Surgeon",
+    "Flight Attendant","Wedding Planner","Zookeeper","Librarian","Tour Guide",
+    "Mechanic","Magician","Real Estate Agent","Firefighter","Accountant",
+    "Yoga Instructor","Pirate","Substitute Teacher","Funeral Director",
+    "Personal Trainer","Talk Show Host","Park Ranger"
+  ],
+  relationship: [
+    "Siblings","Ex-lovers","Boss and Employee","Long-lost Twins","Roommates",
+    "In-laws","Best Friends","Rivals","Neighbors","Parent and Child",
+    "Teacher and Student","Blind Date","Business Partners","Childhood Friends",
+    "Strangers Stuck Together","Landlord and Tenant","Therapist and Client",
+    "Bandmates","Old Enemies","Secret Admirers"
+  ],
+  location: [
+    "Grocery Store","Space Station","Laundromat","Dentist's Waiting Room",
+    "Desert Island","Elevator","Wedding Reception","Subway Car","Haunted House",
+    "Cruise Ship","Used Car Lot","Karaoke Bar","Museum After Hours","Campground",
+    "Airport Terminal","Cooking Class","DMV","Farmers Market","Escape Room",
+    "Retirement Home"
+  ]
+};
+
+const state = {
+  emotion: { value: null, locked: false },
+  occupation: { value: null, locked: false },
+  relationship: { value: null, locked: false },
+  location: { value: null, locked: false }
+};
+
+function pick(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+function renderCell(key, value) {
+  const strip = document.getElementById('strip-' + key);
+  strip.innerHTML = '<div class="cell">' + value + '</div>';
+}
+
+function updatePromptLine() {
+  const line = document.getElementById('promptLine');
+  if (state.emotion.value && state.occupation.value && state.relationship.value && state.location.value) {
+    line.innerHTML = 'A <b>' + state.emotion.value + '</b> <b>' +
+      state.occupation.value + '</b> and their <b>' +
+      state.relationship.value + '</b> scene partner, at a <b>' +
+      state.location.value + '</b>.';
+  }
+}
+
+function spinReel(key) {
+  return new Promise((resolve) => {
+    const strip = document.getElementById('strip-' + key);
+    const list = DATA[key];
+    strip.classList.add('spinning');
+    let ticks = 0;
+    const maxTicks = 14 + Math.floor(Math.random() * 6);
+    const interval = setInterval(() => {
+      renderCell(key, pick(list));
+      ticks++;
+      if (ticks >= maxTicks) {
+        clearInterval(interval);
+        strip.classList.remove('spinning');
+        const finalValue = pick(list);
+        renderCell(key, finalValue);
+        state[key].value = finalValue;
+        resolve();
+      }
+    }, 60);
+  });
+}
+
+function initReels() {
+  Object.keys(DATA).forEach((key) => {
+    const value = pick(DATA[key]);
+    state[key].value = value;
+    renderCell(key, value);
+  });
+  updatePromptLine();
+}
+
+let selectedCategory = 'all';
+
+function applyCategoryFilter() {
+  document.querySelectorAll('.reel-col').forEach((col) => {
+    const key = col.dataset.key;
+    const isSelected = selectedCategory === 'all' || selectedCategory === key;
+    col.classList.toggle('hidden', !isSelected);
+    col.classList.toggle('highlighted', selectedCategory !== 'all' && selectedCategory === key);
+  });
+  updateSpinButtonLabel();
+}
+
+function updateSpinButtonLabel() {
+  const spinBtn = document.getElementById('spinBtn');
+  if (selectedCategory === 'all') {
+    spinBtn.textContent = 'Spin';
+    spinBtn.disabled = false;
+  } else {
+    const label = selectedCategory.charAt(0).toUpperCase() + selectedCategory.slice(1);
+    spinBtn.textContent = 'Spin ' + label;
+    spinBtn.disabled = state[selectedCategory].locked;
+  }
+}
+
+document.querySelectorAll('.tab-btn').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    selectedCategory = tab.dataset.key;
+    document.querySelectorAll('.tab-btn').forEach((t) => t.classList.toggle('active', t === tab));
+    applyCategoryFilter();
+  });
+});
+
+document.querySelectorAll('.lock-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.key;
+    state[key].locked = !state[key].locked;
+    btn.classList.toggle('locked', state[key].locked);
+    btn.textContent = state[key].locked ? '🔒 Locked' : '🔓 Lock';
+    updateSpinButtonLabel();
+  });
+});
+
+document.getElementById('spinBtn').addEventListener('click', async () => {
+  const spinBtn = document.getElementById('spinBtn');
+  document.getElementById('promptLine').textContent = '';
+  spinBtn.disabled = true;
+
+  const keysToSpin = selectedCategory === 'all'
+    ? Object.keys(DATA).filter((key) => !state[key].locked)
+    : (state[selectedCategory].locked ? [] : [selectedCategory]);
+
+  await Promise.all(keysToSpin.map((key) => spinReel(key)));
+  updatePromptLine();
+  updateSpinButtonLabel();
+});
+
+initReels();
+</script>
+
+</body>
+</html>
